@@ -1,0 +1,7 @@
+{
+  "name": "Copy of SimpleSnap Booth v3.0",
+  "description": "A responsive, single-page photo booth application designed for mobile and desktop with diverse layouts and post-processing features.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
