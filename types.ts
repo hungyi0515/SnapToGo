@@ -1,3 +1,4 @@
+
 export enum AppStep {
   HOME = 'HOME',
   LAYOUT_SELECT = 'LAYOUT_SELECT',
@@ -16,7 +17,8 @@ export enum Language {
 export enum LayoutType {
   STRIP_1X3 = 'STRIP_1X3',
   STRIP_1X4 = 'STRIP_1X4',
-  GRID_2X2 = 'GRID_2X2'
+  GRID_2X2 = 'GRID_2X2',
+  STRIP_1X4_SIDE = 'STRIP_1X4_SIDE'
 }
 
 export interface LayoutConfig {
@@ -35,7 +37,7 @@ export enum FilterType {
   VINTAGE = 'sepia(0.6) contrast(1.1)',
   HIGH_CONTRAST = 'contrast(1.5)',
   WARM = 'sepia(0.3) hue-rotate(-10deg) saturate(1.2)',
-  COOL = 'hue-rotate(180deg) sepia(0.1) saturate(0.8)'
+  COOL = 'contrast(1.1) brightness(1.1) saturate(0.8)'
 }
 
 export interface PhotoData {

@@ -1,8 +1,10 @@
+
 import React, { useState, useEffect } from 'react';
-import { LayoutConfig, Language, PhotoData, UserSettings, FilterType } from '../types';
-import { TRANSLATIONS, COLORS, PATTERNS, FILTER_OPTIONS } from '../constants';
+import { LayoutConfig, Language, PhotoData, UserSettings, FilterType, LayoutType } from '../types';
+import { TRANSLATIONS, COLORS, PATTERNS, FILTER_OPTIONS, OVERLAY_MAP } from '../constants';
 import { composeImage } from '../services/canvasUtils';
 import { AdSlot } from './Ads';
+import { trackEvent } from '../services/analytics';
 
 interface Props {
   photos: PhotoData[];
@@ -27,9 +29,12 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
+  
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
 
-  // Generate Preview with Filter
+  // Filter patterns based on the current layout
+  const availablePatterns = PATTERNS.filter(p => !p.layout || p.layout === layout.type);
+
   useEffect(() => {
     const generate = async () => {
       setIsGenerating(true);
@@ -37,7 +42,7 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
         const url = await composeImage({
           photos,
           layout: layout.type,
-          filter: settings.filter, // Pass filter to composer
+          filter: settings.filter,
           bgColor: settings.borderColor,
           bgPattern: settings.bgPattern,
           showDate: settings.showDate,
@@ -46,11 +51,14 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
         setPreviewUrl(url);
       } catch (e) { console.error(e); } finally { setIsGenerating(false); }
     };
-    const timer = setTimeout(generate, 100);
+    
+    const timer = setTimeout(generate, 50);
     return () => clearTimeout(timer);
   }, [photos, layout.type, settings]);
 
   const handleDownload = async (isPrint: boolean) => {
+      trackEvent('download_image', { type: isPrint ? 'print_4x6' : 'digital', layout: layout.type });
+      
       if (!previewUrl) return;
       let url = previewUrl;
       if (isPrint) {
@@ -74,6 +82,7 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
   };
 
   const handleGIF = async () => {
+      trackEvent('download_gif');
       // @ts-ignore
       if (typeof gifshot === 'undefined') return;
       setIsGenerating(true);
@@ -82,9 +91,6 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
           if (p.gifFrames && p.gifFrames.length > 0) gifImages.push(...p.gifFrames);
           else for(let i=0; i<5; i++) gifImages.push(p.dataUrl);
       });
-      
-      // Note: Applying filters to GIFs frames in browser is computationally heavy.
-      // For now, we use raw images for GIF to prevent crash on mobile.
       
       // @ts-ignore
       gifshot.createGIF({ images: gifImages, interval: 0.2, gifWidth: 320, gifHeight: 320, numFrames: gifImages.length }, function(obj: any) {
@@ -100,26 +106,21 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
       });
   };
 
-  const onDragStart = (e: React.DragEvent, index: number) => { 
-      setDraggedItemIndex(index); 
-      e.dataTransfer.effectAllowed = "move"; 
-      // Set a ghost image if needed, but standard behavior usually suffices
+  const handlePhotoTap = (index: number) => {
+      if (selectedPhotoIndex === null) {
+          setSelectedPhotoIndex(index);
+      } else if (selectedPhotoIndex === index) {
+          setSelectedPhotoIndex(null);
+      } else {
+          const newPhotos = [...photos];
+          const temp = newPhotos[selectedPhotoIndex];
+          newPhotos[selectedPhotoIndex] = newPhotos[index];
+          newPhotos[index] = temp;
+          setPhotos(newPhotos);
+          setSelectedPhotoIndex(null);
+          trackEvent('reorder_photos_swap');
+      }
   };
-  
-  const onDragOver = (e: React.DragEvent, index: number) => { 
-      e.preventDefault(); 
-      if (draggedItemIndex === null || draggedItemIndex === index) return; 
-      
-      const newPhotos = [...photos]; 
-      const draggedItem = newPhotos[draggedItemIndex]; 
-      newPhotos.splice(draggedItemIndex, 1); 
-      newPhotos.splice(index, 0, draggedItem); 
-      
-      setPhotos(newPhotos); 
-      setDraggedItemIndex(index); 
-  };
-  
-  const onDragEnd = () => { setDraggedItemIndex(null); };
 
   return (
     <div className="flex flex-col h-full bg-gray-50 overflow-hidden">
@@ -137,34 +138,38 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
 
          <div className="bg-white rounded-xl p-4 shadow-sm space-y-6">
              
-             {/* Reordering Section */}
              <div>
                  <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide">Order</h3>
                  <div className="flex space-x-3 overflow-x-auto pb-2">
-                     {photos.map((photo, index) => (
-                         <div 
-                            key={photo.id} 
-                            draggable 
-                            onDragStart={(e) => onDragStart(e, index)} 
-                            onDragOver={(e) => onDragOver(e, index)} 
-                            onDragEnd={onDragEnd} 
-                            className="relative w-16 h-16 rounded overflow-hidden cursor-move border-2 border-transparent hover:border-indigo-400 hover:scale-105 transition-all active:opacity-50"
-                         >
-                             <img src={photo.dataUrl} className="w-full h-full object-cover pointer-events-none" />
-                             <div className="absolute bottom-0 right-0 bg-black/50 text-white text-[10px] px-1">{index + 1}</div>
-                         </div>
-                     ))}
+                     {photos.map((photo, index) => {
+                         const isSelected = selectedPhotoIndex === index;
+                         return (
+                             <button 
+                                key={photo.id} 
+                                onClick={() => handlePhotoTap(index)}
+                                className={`relative w-16 h-16 rounded overflow-hidden transition-all duration-200 transform
+                                    ${isSelected ? 'ring-4 ring-indigo-500 scale-105 z-10' : 'ring-1 ring-gray-200 hover:ring-indigo-300'}
+                                `}
+                             >
+                                 <img src={photo.dataUrl} className="w-full h-full object-cover pointer-events-none" />
+                                 <div className="absolute bottom-0 right-0 bg-black/50 text-white text-[10px] px-1 font-bold">{index + 1}</div>
+                                 {isSelected && <div className="absolute inset-0 bg-indigo-500/20 pointer-events-none" />}
+                             </button>
+                         );
+                     })}
                  </div>
              </div>
 
-             {/* Filters */}
              <div>
                  <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide">{t.filters}</h3>
                  <div className="flex space-x-3 overflow-x-auto pb-2">
                      {FILTER_OPTIONS.map(f => (
                          <button 
                             key={f.name} 
-                            onClick={() => setSettings(s => ({...s, filter: f.value}))}
+                            onClick={() => {
+                                setSettings(s => ({...s, filter: f.value}));
+                                trackEvent('select_filter', { filter: f.name });
+                            }}
                             className={`flex flex-col items-center flex-shrink-0 space-y-2 group`}
                          >
                              <div className={`w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${settings.filter === f.value ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-transparent'}`}>
@@ -176,14 +181,16 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
                  </div>
              </div>
 
-             {/* Colors */}
              <div>
                  <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide">{t.color}</h3>
                  <div className="flex space-x-3 overflow-x-auto p-2">
                      {COLORS.map(c => (
                          <button
                             key={c}
-                            onClick={() => setSettings(s => ({...s, borderColor: c}))}
+                            onClick={() => {
+                                setSettings(s => ({...s, borderColor: c}));
+                                trackEvent('select_color', { color: c });
+                            }}
                             className={`w-10 h-10 rounded-full border-2 shadow-sm flex-shrink-0 transition-transform ${settings.borderColor === c ? 'scale-125 border-indigo-500 ring-2 ring-offset-1 ring-indigo-300' : 'border-gray-200'}`}
                             style={{ backgroundColor: c }}
                          />
@@ -191,15 +198,17 @@ export const Editor: React.FC<Props> = ({ photos: initialPhotos, layout, lang, o
                  </div>
              </div>
 
-             {/* Patterns - Updated */}
              <div>
                  <h3 className="text-sm font-bold text-gray-900 mb-3 uppercase tracking-wide">{t.pattern}</h3>
                  <div className="grid grid-cols-4 gap-2">
-                     {PATTERNS.map(p => (
+                     {availablePatterns.map(p => (
                          <button
                             key={p.name}
-                            onClick={() => setSettings(s => ({...s, bgPattern: p.value}))}
-                            className={`h-10 rounded-lg text-xs font-bold border-2 overflow-hidden transition-all ${settings.bgPattern === p.value ? 'border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-200 text-gray-600'}`}
+                            onClick={() => {
+                                setSettings(s => ({...s, bgPattern: p.value}));
+                                trackEvent('select_pattern', { pattern: p.name });
+                            }}
+                            className={`h-10 rounded-lg text-[10px] font-bold border-2 overflow-hidden transition-all ${settings.bgPattern === p.value ? 'border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-200 text-gray-600'}`}
                          >
                              {p.name}
                          </button>

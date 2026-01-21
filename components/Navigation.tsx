@@ -27,7 +27,7 @@ export const Navigation: React.FC<Props> = ({ currentStep, setStep, lang, setLan
   return (
     <>
       {/* Mobile Bottom Nav */}
-      <div className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 z-40 pb-safe">
+      <div className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 z-40 pb-safe-extra">
         <nav className="flex justify-around p-2">
           <NavItem 
             step={AppStep.HOME} 

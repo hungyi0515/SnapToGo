@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { Navigation } from './components/Navigation';
 import { AdSlot } from './components/Ads';
 import { Booth } from './components/Booth';
 import { Editor } from './components/Editor';
 import { AppStep, Language, LayoutConfig, LayoutType, PhotoData } from './types';
 import { TRANSLATIONS, LAYOUTS } from './constants';
+import { trackEvent } from './services/analytics';
 
 const App: React.FC = () => {
   const [step, setStep] = useState<AppStep>(AppStep.HOME);
@@ -13,22 +15,31 @@ const App: React.FC = () => {
   const [photos, setPhotos] = useState<PhotoData[]>([]);
   const t = TRANSLATIONS[lang];
 
+  // Track step changes
+  useEffect(() => {
+      trackEvent('page_view', { page_path: step });
+  }, [step]);
+
   const handleStart = () => {
+    trackEvent('start_booth', { language: lang });
     setStep(AppStep.LAYOUT_SELECT);
   };
 
   const handleLayoutSelect = (layout: LayoutConfig) => {
+    trackEvent('select_layout', { layout_type: layout.type });
     setSelectedLayout(layout);
     setPhotos([]); // Clear previous session
     setStep(AppStep.SHOOTING);
   };
 
   const handleShootingComplete = (capturedPhotos: PhotoData[]) => {
+    trackEvent('capture_complete', { photo_count: capturedPhotos.length });
     setPhotos(capturedPhotos);
     setStep(AppStep.PROCESSING);
   };
 
   const handleDonate = () => {
+      trackEvent('click_donate');
       window.open('https://www.paypal.com/', '_blank');
   };
 
@@ -39,7 +50,7 @@ const App: React.FC = () => {
       <p className="text-gray-600 mb-6">{desc}</p>
       
       {step === AppStep.CONTACT && (
-          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); alert(t.sent); }}>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); trackEvent('submit_contact'); alert(t.sent); }}>
               <input type="text" placeholder="Name" className="w-full p-3 border rounded-lg" required />
               <input type="email" placeholder="Email" className="w-full p-3 border rounded-lg" required />
               <textarea placeholder="Message" className="w-full p-3 border rounded-lg h-32" required />
@@ -105,7 +116,7 @@ const App: React.FC = () => {
                 <h2 className="text-2xl font-bold text-gray-900">{t.selectLayout}</h2>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto">
               {LAYOUTS.map((layout) => (
                 <button
                   key={layout.type}
@@ -114,12 +125,23 @@ const App: React.FC = () => {
                 >
                   {/* Visual Representation of Layout */}
                   <div className={`bg-gray-100 mb-4 rounded-lg border p-2 flex flex-col gap-1 group-hover:bg-indigo-50 transition-colors shadow-inner
-                      ${layout.type === LayoutType.GRID_2X2 ? 'w-32 h-48' : 'w-16 h-48'}
+                      ${(layout.type === LayoutType.GRID_2X2 || layout.type === LayoutType.STRIP_1X4_SIDE) ? 'w-32 h-48' : 'w-16 h-48'}
                   `}>
                      {layout.type === LayoutType.GRID_2X2 ? (
                          <div className="grid grid-cols-2 gap-1 h-full">
                              <div className="bg-gray-300 rounded-sm"></div><div className="bg-gray-300 rounded-sm"></div>
                              <div className="bg-gray-300 rounded-sm"></div><div className="bg-gray-300 rounded-sm"></div>
+                         </div>
+                     ) : layout.type === LayoutType.STRIP_1X4_SIDE ? (
+                         <div className="grid grid-cols-2 h-full">
+                             <div className="flex flex-col gap-1 border-r border-gray-200 pr-1">
+                                {Array.from({length: 4}).map((_, i) => (
+                                    <div key={i} className="flex-1 bg-gray-300 rounded-sm"></div>
+                                ))}
+                             </div>
+                             <div className="flex items-center justify-center">
+                                <div className="text-[8px] text-gray-400 font-bold opacity-30 text-center">DESIGNER SPACE</div>
+                             </div>
                          </div>
                      ) : (
                          // Strips
@@ -130,8 +152,8 @@ const App: React.FC = () => {
                          </div>
                      )}
                   </div>
-                  <h3 className="text-lg font-bold text-gray-800">{lang === Language.EN ? layout.nameEn : layout.nameZh}</h3>
-                  <p className="text-sm text-gray-500 text-center">{lang === Language.EN ? layout.descriptionEn : layout.descriptionZh}</p>
+                  <h3 className="text-lg font-bold text-gray-800 text-center">{lang === Language.EN ? layout.nameEn : layout.nameZh}</h3>
+                  <p className="text-xs text-gray-500 text-center mt-1">{lang === Language.EN ? layout.descriptionEn : layout.descriptionZh}</p>
                 </button>
               ))}
             </div>
@@ -173,7 +195,7 @@ const App: React.FC = () => {
   const showNav = step !== AppStep.SHOOTING;
 
   return (
-    <div className="flex flex-col md:flex-col h-screen w-screen overflow-hidden">
+    <div className="flex flex-col md:flex-col h-[100dvh] w-full overflow-hidden bg-gray-50">
        
        {/* Mobile Language Switcher Overlay for Home */}
        {step === AppStep.HOME && (

@@ -1,3 +1,4 @@
+
 import { LayoutType, LayoutConfig, Language, FilterType } from './types';
 
 export const LAYOUTS: LayoutConfig[] = [
@@ -16,6 +17,14 @@ export const LAYOUTS: LayoutConfig[] = [
     nameZh: '1x4 直式',
     descriptionEn: '4-Shot Photo Strip (Half 4x6)',
     descriptionZh: '四格拍貼條 (4x6的一半)'
+  },
+  {
+    type: LayoutType.STRIP_1X4_SIDE,
+    shots: 4,
+    nameEn: '1x4 Designer Strip',
+    nameZh: '1x4 設計師版',
+    descriptionEn: '4-Shot Strip on 4x6 Canvas (Left Side)',
+    descriptionZh: '4x6 滿版 (左側四格條)'
   },
   {
     type: LayoutType.GRID_2X2,
@@ -54,7 +63,7 @@ export const TRANSLATIONS = {
     pattern: 'Background Pattern',
     whiteBorder: 'Photo Frame (White)',
     wait: 'Processing...',
-    dragHint: 'Drag photos to reorder.',
+    dragHint: 'Tap two photos to swap their positions.',
     camPerm: 'Camera access is required to use this app.',
     sending: 'Sending...',
     sent: 'Sent!',
@@ -91,7 +100,7 @@ export const TRANSLATIONS = {
     pattern: '背景圖案',
     whiteBorder: '照片白框',
     wait: '處理中...',
-    dragHint: '拖曳照片可調整順序',
+    dragHint: '點選兩張照片即可交換位置',
     camPerm: '需要相機權限才能使用此應用程式。',
     sending: '發送中...',
     sent: '已發送！',
@@ -108,10 +117,9 @@ export const COLORS = [
   '#FFFFFF', '#000000', '#FFD700', '#FFB6C1', '#87CEEB', '#98FB98', '#E6E6FA', '#D8BFD8', '#F0E68C'
 ];
 
-// Updated Pattern List per user request
-// These value strings act as IDs for the canvasUtils to recognize
 export const PATTERNS = [
   { name: 'None', value: 'none', type: 'none' },
+  { name: 'tucl', value: 'tucl_1x4', type: 'overlay', layout: LayoutType.STRIP_1X4_SIDE },
   { name: 'Lines', value: 'lines', type: 'draw' },
   { name: 'Dots', value: 'dots', type: 'draw' },
   { name: 'Stars', value: 'stars', type: 'draw' },
@@ -129,3 +137,7 @@ export const FILTER_OPTIONS = [
   { name: 'Warm', value: FilterType.WARM },
   { name: 'Cool', value: FilterType.COOL },
 ];
+
+export const OVERLAY_MAP: Record<string, string> = {
+  'tucl_1x4': '/img/1x4_3.png'
+};
